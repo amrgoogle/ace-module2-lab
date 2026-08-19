@@ -25,7 +25,25 @@ export function servePublicFiles () {
 
   function verify (file: string, res: Response, next: NextFunction) {
     if (file && (endsWithAllowlistedFileType(file) || (file === 'incident-support.kdbx'))) {
-      file = security.cutOffPoisonNullByte(file)
+      const cutOffFile = security.cutOffPoisonNullByte(file)
+
+      // If a null byte was cut off, verify that the resulting file is specifically allowed for challenges.
+      if (cutOffFile !== file) {
+        const allowedExemptions = [
+          'eastere.gg',
+          'package.json.bak',
+          'coupons_2013.md.bak',
+          'suspicious_errors.yml',
+          'encrypt.pyc'
+        ]
+        if (!allowedExemptions.includes(cutOffFile.toLowerCase())) {
+          res.status(403)
+          next(new Error('Only .md and .pdf files are allowed!'))
+          return
+        }
+      }
+
+      file = cutOffFile
 
       challengeUtils.solveIf(challenges.directoryListingChallenge, () => { return file.toLowerCase() === 'acquisitions.md' })
       verifySuccessfulPoisonNullByteExploit(file)
